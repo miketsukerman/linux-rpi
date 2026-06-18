@@ -1,0 +1,211 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/iio/adc/ti,ads125x.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Texas Instruments ADS1256 / ADS1263 precision delta-sigma ADCs
+
+maintainers:
+  - Jonathan Cameron <jic23@kernel.org>
+
+description: |
+  The ADS1256 is a 24-bit, 8-channel delta-sigma ADC with a programmable
+  gain amplifier (PGA, gains 1-64), data rates from 2 to 30000 SPS and
+  a SPI interface. DRDY signals conversion completion via a dedicated pin.
+
+  The ADS1263 is a 32-bit, 10-channel delta-sigma ADC (ADC1) with an
+  additional secondary 24-bit ADC (ADC2). ADC1 supports data rates up to
+  38400 SPS and PGA gains of 1-32.  ADC2 supports up to 800 SPS and gains
+  of 1-8.  Both converters share the same SPI bus.
+
+  Both devices are well-suited for precision measurement and seismic
+  acquisition applications.
+
+  ADS1256: https://www.ti.com/lit/ds/symlink/ads1256.pdf
+  ADS1263: https://www.ti.com/lit/ds/symlink/ads1263.pdf
+
+properties:
+  compatible:
+    enum:
+      - ti,ads1256
+      - ti,ads1263
+
+  reg:
+    maxItems: 1
+
+  spi-cpha: true
+
+  spi-max-frequency:
+    description: |
+      Maximum SPI clock frequency.
+      ADS1256: limited to fCLKIN/4 (1.92 MHz at the default 7.68 MHz clock).
+      ADS1263: up to 10 MHz.
+    maximum: 10000000
+
+  clocks:
+    description: |
+      Optional external clock source connected to the CLKIN pin.
+      If omitted the chip uses its internal oscillator.
+    maxItems: 1
+
+  clock-names:
+    items:
+      - const: adc-clk
+
+  interrupts:
+    description: |
+      IRQ connected to the /DRDY output.  Must be configured as falling-edge.
+    maxItems: 1
+
+  reset-gpios:
+    description: |
+      Optional GPIO connected to the active-low /RESET pin.
+    maxItems: 1
+
+  avdd-supply:
+    description: Analogue power supply (AVDD).
+
+  vref-supply:
+    description: |
+      Optional external voltage reference.  When omitted the driver uses the
+      chip's internal reference (AVDD/2 for ADS1256, 2.5 V for ADS1263).
+
+  '#address-cells':
+    const: 1
+
+  '#size-cells':
+    const: 0
+
+required:
+  - compatible
+  - reg
+  - spi-cpha
+  - interrupts
+  - avdd-supply
+
+patternProperties:
+  "^channel@[0-9]$":
+    type: object
+    description: |
+      Represents a physical input channel.  When no channel subnodes are
+      present all channels are exposed with default (single-ended, gain=1)
+      settings.
+
+    properties:
+      reg:
+        description: |
+          Channel number.
+          0-7  for ti,ads1256 (AIN0-AIN7).
+          0-9  for ti,ads1263 (AIN0-AIN9).
+        minimum: 0
+        maximum: 9
+
+      ti,gain:
+        description: |
+          PGA gain for this channel.
+          Valid values for ADS1256: 1, 2, 4, 8, 16, 32, 64.
+          Valid values for ADS1263: 1, 2, 4, 8, 16, 32.
+          Defaults to 1 when omitted.
+        $ref: /schemas/types.yaml#/definitions/uint32
+        enum: [1, 2, 4, 8, 16, 32, 64]
+        default: 1
+
+      ti,mux-n:
+        description: |
+          Negative input for differential measurement.
+          Values 0-7 (ADS1256) or 0-9 (ADS1263) select AINx as the negative
+          input; AINCOM is used when this property is absent.
+        $ref: /schemas/types.yaml#/definitions/uint32
+        minimum: 0
+        maximum: 9
+
+    required:
+      - reg
+
+    additionalProperties: false
+
+allOf:
+  - $ref: /schemas/spi/spi-peripheral-props.yaml#
+
+unevaluatedProperties: false
+
+examples:
+  - |
+    /* ADS1256 on Raspberry Pi SPI0, DRDY on GPIO 17 */
+    #include <dt-bindings/interrupt-controller/irq.h>
+    #include <dt-bindings/gpio/gpio.h>
+
+    spi {
+      #address-cells = <1>;
+      #size-cells = <0>;
+
+      adc@0 {
+        compatible = "ti,ads1256";
+        reg = <0>;
+        spi-max-frequency = <1920000>;
+        spi-cpha;
+        interrupt-parent = <&gpio>;
+        interrupts = <17 IRQ_TYPE_EDGE_FALLING>;
+        reset-gpios = <&gpio 18 GPIO_ACTIVE_LOW>;
+        avdd-supply = <&vdd_5v>;
+        vref-supply = <&vref_2v5>;
+
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        channel@0 {
+          reg = <0>;
+          ti,gain = <1>;
+        };
+
+        channel@1 {
+          reg = <1>;
+          ti,gain = <2>;
+        };
+
+        /* Differential: AIN2(+) vs AIN3(-) */
+        channel@2 {
+          reg = <2>;
+          ti,gain = <4>;
+          ti,mux-n = <3>;
+        };
+
+        channel@4 {
+          reg = <4>;
+        };
+
+        channel@5 {
+          reg = <5>;
+        };
+
+        channel@6 {
+          reg = <6>;
+        };
+
+        channel@7 {
+          reg = <7>;
+        };
+      };
+    };
+
+  - |
+    /* ADS1263 on Raspberry Pi SPI0, DRDY on GPIO 25 */
+    #include <dt-bindings/interrupt-controller/irq.h>
+
+    spi {
+      #address-cells = <1>;
+      #size-cells = <0>;
+
+      adc@0 {
+        compatible = "ti,ads1263";
+        reg = <0>;
+        spi-max-frequency = <10000000>;
+        spi-cpha;
+        interrupt-parent = <&gpio>;
+        interrupts = <25 IRQ_TYPE_EDGE_FALLING>;
+        avdd-supply = <&vdd_5v>;
+
+        /* No channel children: all 10 channels exposed with defaults */
+      };
+    };

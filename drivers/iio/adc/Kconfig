@@ -1679,6 +1679,20 @@ config TI_ADS1298
 	  This driver can also be built as a module. If so, the module will be
 	  called ti-ads1298.
 
+config TI_ADS125X
+	tristate "Texas Instruments ADS1256 and ADS1263 ADC"
+	depends on SPI
+	select IIO_BUFFER
+	select IIO_TRIGGERED_BUFFER
+	help
+	  Say yes here to get support for Texas Instruments ADS1256 (24-bit,
+	  8-channel) and ADS1263 (32-bit, 10-channel + secondary ADC2)
+	  precision delta-sigma ADCs. Suitable for seismic, industrial and
+	  precision measurement applications.
+
+	  This driver can also be built as a module. If so, the module will be
+	  called ti-ads125x.
+
 config TI_ADS131E08
 	tristate "Texas Instruments ADS131E08"
 	depends on SPI
