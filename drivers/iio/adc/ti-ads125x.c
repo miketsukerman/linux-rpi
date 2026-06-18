@@ -815,11 +815,13 @@ static ssize_t selfcal_store(struct device *dev, struct device_attribute *attr,
 	guard(mutex)(&st->lock);
 
 	if (st->chip_info->has_adc2) {
+		/* Self offset calibration */
 		ret = ads125x_exec_cmd(st, ADS1263_CMD_SFOCAL1);
 		if (ret)
 			return ret;
 		msleep(ADS1256_SELFCAL_MS);
-		ret = ads125x_exec_cmd(st, ADS1263_CMD_SFOCAL1);
+		/* Self gain calibration */
+		ret = ads125x_exec_cmd(st, ADS1263_CMD_SYGCAL1);
 	} else {
 		ret = ads125x_exec_cmd(st, ADS1256_CMD_SELFCAL);
 		if (ret)
@@ -1165,7 +1167,7 @@ static int ads1263_init(struct ads125x_state *st)
 	if (ret)
 		return ret;
 
-	/* Disable STATUS and CRC bytes for simpler transfers */
+	/* Enable STATUS byte prefix; disable CRC for simpler transfers */
 	ret = ads1263_reg_write(st, ADS1263_REG_INTERFACE,
 				ADS1263_INTF_STATUS | ADS1263_INTF_CRC_OFF);
 	if (ret)
